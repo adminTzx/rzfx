@@ -1,11 +1,9 @@
 package org.example.rzfx.controller;
 
 import cn.dev33.satoken.annotation.SaCheckRole;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.example.rzfx.dto.AlarmHandleDTO;
 import org.example.rzfx.dto.Result;
 import org.example.rzfx.entity.Alarm;
-import org.example.rzfx.entity.AlarmRule;
 import org.example.rzfx.service.AlarmService;
 import org.springframework.web.bind.annotation.*;
 import javax.annotation.Resource;
@@ -37,9 +35,11 @@ public class AlarmController {
      */
     @GetMapping("/list")
     public Result<?> listAlarms(@RequestParam(defaultValue = "1") Integer pageNum,
-                                @RequestParam(defaultValue = "20") Integer pageSize) {
-        Page<Alarm> page = new Page<>(pageNum, pageSize);
-        return Result.success(alarmService.page(page));
+                                @RequestParam(defaultValue = "20") Integer pageSize,
+                                @RequestParam(required = false) Integer status,
+                                @RequestParam(required = false) String startTime,
+                                @RequestParam(required = false) String endTime) {
+        return Result.success(alarmService.listAlarms(pageNum, pageSize, status, startTime, endTime));
     }
     
     /**

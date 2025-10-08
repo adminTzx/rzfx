@@ -56,6 +56,12 @@ public class Alarm implements Serializable {
     private Long handlerId;
     
     /**
+     * 处理人姓名（非数据库字段）
+     */
+    @TableField(exist = false)
+    private String handlerName;
+    
+    /**
      * 处理时间
      */
     private LocalDateTime handleTime;

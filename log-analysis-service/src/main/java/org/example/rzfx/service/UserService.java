@@ -137,10 +137,13 @@ public class UserService extends ServiceImpl<UserMapper, User> {
      * 修改密码
      */
     public void changePassword(String oldPassword, String newPassword) {
-        // 获取当前登录用户
-        User user = getCurrentUser();
+        // 获取当前登录用户ID
+        Long userId = StpUtil.getLoginIdAsLong();
+        
+        // ⚠️ 必须从数据库查询用户，因为缓存中的密码字段是null
+        User user = this.getById(userId);
         if (user == null) {
-            throw new RuntimeException("请先登录");
+            throw new RuntimeException("用户不存在");
         }
         
         // 验证原密码

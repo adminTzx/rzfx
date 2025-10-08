@@ -1,0 +1,81 @@
+# ===================================================================
+# API网关配置文件
+# ===================================================================
+server:
+  port: 8080
+
+spring:
+  application:
+    name: log-analysis-gateway
+  
+  # Nacos服务注册中心配置
+  cloud:
+    nacos:
+      discovery:
+        server-addr: localhost:8848
+        namespace: public
+        group: DEFAULT_GROUP
+        register-enabled: true
+      config:
+        # 禁用配置中心导入检查（我们主要使用服务注册发现功能）
+        import-check:
+          enabled: false
+    
+    # Gateway路由配置
+    gateway:
+      # 启用服务发现路由
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      
+      # 路由规则（注意：更具体的路由规则要放在前面）
+      routes:
+        # 日志测试服务路由（必须在 /api/** 之前）
+        - id: log-test-service
+          uri: lb://log-test-service
+          predicates:
+            - Path=/api/test/**
+          filters:
+            - RewritePath=/api/test/(?<segment>.*), /test/$\{segment}
+        
+        # 日志分析服务路由
+        - id: log-analysis-service
+          uri: lb://log-analysis-service
+          predicates:
+            - Path=/api/**
+      
+      # 全局CORS配置
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origin-patterns: "*"
+            allowed-methods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowed-headers: "*"
+            allow-credentials: true
+            max-age: 3600
+
+# Spring Boot Actuator配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    health:
+      show-details: always
+
+# 日志配置
+logging:
+  level:
+    root: INFO
+    org.springframework.cloud.gateway: DEBUG
+    org.example.gateway: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{50} - %msg%n"
+

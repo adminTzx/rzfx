@@ -1,0 +1,132 @@
+version: '3.8'
+
+services:
+  # MySQL数据库
+  mysql:
+    image: mysql:8.0
+    container_name: log-analysis-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456
+      MYSQL_DATABASE: log_analysis
+      TZ: Asia/Shanghai
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./log-analysis-service/src/main/resources/sql:/docker-entrypoint-initdb.d
+    command: --default-authentication-plugin=mysql_native_password
+    networks:
+      - log-analysis-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis缓存
+  redis:
+    image: redis:7-alpine
+    container_name: log-analysis-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - log-analysis-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Nacos服务注册中心
+  nacos:
+    image: nacos/nacos-server:v2.2.3
+    container_name: log-analysis-nacos
+    environment:
+      MODE: standalone
+      SPRING_DATASOURCE_PLATFORM: mysql
+      TZ: Asia/Shanghai
+    ports:
+      - "8848:8848"
+      - "9848:9848"
+    networks:
+      - log-analysis-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8848/nacos"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # 日志分析核心服务
+  log-analysis-service:
+    build:
+      context: ./log-analysis-service
+      dockerfile: Dockerfile
+    container_name: log-analysis-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/log_analysis?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: 123456
+      SPRING_REDIS_HOST: redis
+      SPRING_REDIS_PORT: 6379
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      TZ: Asia/Shanghai
+    ports:
+      - "8081:8081"
+      - "9999:9999"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    networks:
+      - log-analysis-network
+    restart: on-failure
+
+  # 日志测试服务
+  log-test-service:
+    build:
+      context: ./log-test-service
+      dockerfile: Dockerfile
+    container_name: log-test-service
+    environment:
+      LOG_PLATFORM_HOST: log-analysis-service
+      LOG_PLATFORM_PORT: 9999
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      TZ: Asia/Shanghai
+    ports:
+      - "8082:8082"
+    depends_on:
+      - log-analysis-service
+      - nacos
+    networks:
+      - log-analysis-network
+    restart: on-failure
+
+  # API网关
+  log-analysis-gateway:
+    build:
+      context: ./log-analysis-gateway
+      dockerfile: Dockerfile
+    container_name: log-analysis-gateway
+    environment:
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      TZ: Asia/Shanghai
+    ports:
+      - "8080:8080"
+    depends_on:
+      - nacos
+      - log-analysis-service
+    networks:
+      - log-analysis-network
+    restart: on-failure
+
+networks:
+  log-analysis-network:
+    driver: bridge
+
+volumes:
+  mysql-data:
+    driver: local
+
